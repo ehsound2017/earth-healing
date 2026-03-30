@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="波動調整">
+<title>波動修正・調整</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #060012; min-height: 100vh; }
+@keyframes twinkle { 0%,100%{opacity:0.1} 50%{opacity:0.9} }
+@keyframes float { 0%{transform:translateY(0) scale(1);opacity:0.8} 100%{transform:translateY(-120px) scale(0);opacity:0} }
+@keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+@keyframes rotate { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+@keyframes breathIn { 0%{transform:scale(0.7);opacity:0.4} 100%{transform:scale(1.3);opacity:1} }
+@keyframes breathOut { 0%{transform:scale(1.3);opacity:1} 100%{transform:scale(0.7);opacity:0.4} }
+@keyframes glow { 0%,100%{box-shadow:0 0 20px rgba(196,79,217,0.3)} 50%{box-shadow:0 0 60px rgba(196,79,217,0.8)} }
+@keyframes shimmer { 0%{background-position:200% center} 100%{background-position:-200% center} }
+@keyframes fadeIn { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+::-webkit-scrollbar{width:4px} ::-webkit-scrollbar-thumb{background:rgba(196,79,217,0.4);border-radius:2px}
+.freq-card:hover { transform: translateY(-3px) !important; }
+.sephira:hover { transform: scale(1.1) !important; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+const FREQUENCIES = [
+  { name: "396 Hz", label: "解放・恐れの浄化", color: "#FF6B6B", chakra: "ルート", emoji: "🔴" },
+  { name: "417 Hz", label: "変化・トラウマの修復", color: "#FF9F43", chakra: "仙骨", emoji: "🟠" },
+  { name: "528 Hz", label: "愛・DNA修復・奇跡", color: "#F9CA24", chakra: "太陽神経叢", emoji: "🟡" },
+  { name: "639 Hz", label: "繋がり・関係性の調和", color: "#6AB04C", chakra: "ハート", emoji: "💚" },
+  { name: "741 Hz", label: "覚醒・直感・表現", color: "#22A6B3", chakra: "スロート", emoji: "🔵" },
+  { name: "852 Hz", label: "第三の目・直観力", color: "#4834D4", chakra: "サードアイ", emoji: "🟣" },
+  { name: "963 Hz", label: "神聖な繋がり・覚醒", color: "#C44FD9", chakra: "クラウン", emoji: "✨" },
+  { name: "432 Hz", label: "自然の調律・宇宙の周波数", color: "#00B894", chakra: "宇宙", emoji: "🌿" },
+  { name: "111 Hz", label: "細胞再生・深いヒーリング", color: "#FD79A8", chakra: "全チャクラ", emoji: "💗" },
+  { name: "4096 Hz", label: "アイン・ソフ・無限光", color: "#FFFFFF", chakra: "超越", emoji: "☀️" },
+];
+
+const SCHUMANN = [
+  { name: "7.83 Hz", label: "地球の基本振動・α波同調", color: "#4CAF50", desc: "地球と人間の脳波が共鳴する基本周波数。深いリラックスと自然との同調をもたらす", emoji: "🌍" },
+  { name: "14.3 Hz", label: "集中力・ベータ波領域", color: "#8BC34A", desc: "第2倍音。集中力と明晰な思考を促進するシューマン共鳴", emoji: "🎯" },
+  { name: "20.8 Hz", label: "覚醒・意識拡大", color: "#CDDC39", desc: "第3倍音。意識の拡大と高次の覚醒状態をサポート", emoji: "⚡" },
+  { name: "27.3 Hz", label: "高次覚醒・宇宙との同調", color: "#FFD700", desc: "第4倍音。より深い宇宙意識との繋がりをもたらす", emoji: "🌟" },
+  { name: "33.8 Hz", label: "ガンマ波・最高意識", color: "#FFA726", desc: "第5倍音。ガンマ波領域の最高意識状態。悟りと宇宙意識への扉", emoji: "👁️" },
+];
+
+const SEPHIROT = [
+  { id: 1, name: "ケテル", sub: "王冠", hz: 963, color: "#FFFFFF", x: 50, y: 5, desc: "神の最初の顕現・純粋意識" },
+  { id: 2, name: "コクマー", sub: "叡智", hz: 852, color: "#C0C0FF", x: 75, y: 18, desc: "宇宙の叡智・父なる原理" },
+  { id: 3, name: "ビナー", sub: "理解", hz: 741, color: "#FF6B9D", x: 25, y: 18, desc: "深い理解・母なる原理" },
+  { id: 4, name: "ケセド", sub: "慈悲", hz: 639, color: "#4FC3F7", x: 75, y: 36, desc: "無条件の愛・慈悲の力" },
+  { id: 5, name: "ゲブラー", sub: "力", hz: 528, color: "#FF5252", x: 25, y: 36, desc: "神聖な力・正義" },
+  { id: 6, name: "ティファレト", sub: "美", hz: 528, color: "#FFD700", x: 50, y: 50, desc: "生命の樹の中心・美と調和" },
+  { id: 7, name: "ネツァク", sub: "勝利", hz: 432, color: "#69F0AE", x: 75, y: 64, desc: "創造力・感情・自然" },
+  { id: 8, name: "ホド", sub: "栄光", hz: 417, color: "#FF9F43", x: 25, y: 64, desc: "知性・コミュニケーション" },
+  { id: 9, name: "イェソド", sub: "基盤", hz: 396, color: "#CE93D8", x: 50, y: 78, desc: "潜在意識・月・夢" },
+  { id: 10, name: "マルクト", sub: "王国", hz: 111, color: "#A5D6A7", x: 50, y: 92, desc: "物質界・大地・現実" },
+];
+
+const PATHS = [
+  [1,2],[1,3],[1,6],[2,3],[2,4],[2,6],[3,5],[3,6],[4,5],[4,6],[4,7],
+  [5,6],[5,8],[6,7],[6,8],[6,9],[7,8],[7,9],[7,10],[8,9],[8,10],[9,10]
+];
+
+const INTENTIONS = ["心身の癒し","エネルギーの浄化","魂の調整","波動の上昇","内なる平和","宇宙との同調"];
+
+function TreeOfLife({ onSelect, selectedId, activeId }) {
+  return (
+    <svg viewBox="0 0 100 100" style={{ width: "100%", maxWidth: 340, margin: "0 auto", display: "block" }}>
+      {PATHS.map(([a, b], i) => {
+        const sa = SEPHIROT.find(s => s.id === a);
+        const sb = SEPHIROT.find(s => s.id === b);
+        const isActive = activeId === a || activeId === b;
+        return (
+          <line key={i} x1={sa.x} y1={sa.y} x2={sb.x} y2={sb.y}
+            stroke={isActive ? "#FFD700" : "rgba(255,255,255,0.15)"}
+            strokeWidth={isActive ? "0.6" : "0.3"}
+            style={{ transition: "all 0.5s" }} />
+        );
+      })}
+      {SEPHIROT.map(s => {
+        const isSelected = selectedId === s.id;
+        const isActive = activeId === s.id;
+        return (
+          <g key={s.id} className="sephira" onClick={() => onSelect(s)}
+            style={{ cursor: "pointer", transformOrigin: `${s.x}px ${s.y}px`, transition: "transform 0.2s" }}>
+            {isSelected && <circle cx={s.x} cy={s.y} r="6" fill="none" stroke={s.color} strokeWidth="0.5" opacity="0.5" style={{ animation: "pulse 1.5s ease-in-out infinite" }} />}
+            <circle cx={s.x} cy={s.y} r="4"
+              fill={isSelected || isActive ? s.color : "rgba(0,0,0,0.7)"}
+              stroke={s.color} strokeWidth={isSelected ? "0.8" : "0.4"}
+              style={{ filter: isActive ? `drop-shadow(0 0 3px ${s.color})` : "none", transition: "all 0.3s" }} />
+            <text x={s.x} y={s.y + 0.5} textAnchor="middle" dominantBaseline="middle" fontSize="2.2" fill={isSelected || isActive ? "#000" : s.color} fontWeight="bold">{s.name[0]}</text>
+            <text x={s.x} y={s.y + 5.5} textAnchor="middle" fontSize="2" fill={s.color} opacity="0.8">{s.name}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function App() {
+  const [mode, setMode] = useState("solfeggio");
+  const [selectedFreq, setSelectedFreq] = useState(null);
+  const [selectedSephira, setSelectedSephira] = useState(null);
+  const [selectedSchumann, setSelectedSchumann] = useState(null);
+  const [intention, setIntention] = useState(INTENTIONS[0]);
+  const [timer, setTimer] = useState(0);
+  const [duration, setDuration] = useState(5);
+  const [phase, setPhase] = useState("select");
+  const [breathPhase, setBreathPhase] = useState("in");
+  const [particles, setParticles] = useState([]);
+  const [volume, setVolume] = useState(0.3);
+  const [treeJourney, setTreeJourney] = useState(false);
+  const [journeyStep, setJourneyStep] = useState(0);
+
+  const audioCtxRef = useRef(null);
+  const oscillatorRef = useRef(null);
+  const gainRef = useRef(null);
+  const timerRef = useRef(null);
+  const breathRef = useRef(null);
+  const particleRef = useRef(null);
+
+  const stopAudio = useCallback(() => {
+    if (oscillatorRef.current) {
+      try { gainRef.current.gain.setTargetAtTime(0, audioCtxRef.current.currentTime, 0.5); setTimeout(() => { try { oscillatorRef.current?.stop(); } catch {} }, 800); } catch {}
+      oscillatorRef.current = null;
+    }
+  }, []);
+
+  const playFrequency = useCallback((hz) => {
+    stopAudio();
+    setTimeout(() => {
+      audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtxRef.current.createOscillator();
+      const gain = audioCtxRef.current.createGain();
+      osc.connect(gain); gain.connect(audioCtxRef.current.destination);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(hz, audioCtxRef.current.currentTime);
+      gain.gain.setValueAtTime(0, audioCtxRef.current.currentTime);
+      gain.gain.linearRampToValueAtTime(volume, audioCtxRef.current.currentTime + 1.5);
+      osc.start(); oscillatorRef.current = osc; gainRef.current = gain;
+    }, 200);
+  }, [volume, stopAudio]);
+
+  const startSession = useCallback((hz) => {
+    const targetHz = hz || (selectedFreq ? parseInt(selectedFreq.name) : null) || (selectedSchumann ? parseFloat(selectedSchumann.name) : null);
+    if (!targetHz) return;
+    setPhase("playing"); setTimer(0);
+    playFrequency(targetHz);
+    const total = duration * 60;
+    timerRef.current = setInterval(() => {
+      setTimer(t => {
+        if (t >= total - 1) { clearInterval(timerRef.current); stopAudio(); setPhase("complete"); return total; }
+        return t + 1;
+      });
+    }, 1000);
+    let bp = "in";
+    breathRef.current = setInterval(() => { bp = bp === "in" ? "hold" : bp === "hold" ? "out" : "in"; setBreathPhase(bp); }, 4000);
+    particleRef.current = setInterval(() => {
+      setParticles(p => [...p.slice(-20), { id: Date.now(), x: Math.random()*100, y: Math.random()*100, size: Math.random()*6+2, opacity: Math.random()*0.6+0.2, duration: Math.random()*4+2 }]);
+    }, 300);
+  }, [selectedFreq, selectedSchumann, duration, playFrequency, stopAudio]);
+
+  const stopSession = useCallback(() => {
+    clearInterval(timerRef.current); clearInterval(breathRef.current); clearInterval(particleRef.current);
+    stopAudio(); setPhase("select"); setTimer(0); setParticles([]);
+  }, [stopAudio]);
+
+  const startTreeJourney = () => {
+    setTreeJourney(true); setJourneyStep(9); setSelectedSephira(SEPHIROT[9]); playFrequency(SEPHIROT[9].hz);
+  };
+
+  const nextJourneyStep = () => {
+    const next = journeyStep - 1;
+    if (next < 0) { setTreeJourney(false); setPhase("complete"); stopAudio(); return; }
+    setJourneyStep(next); setSelectedSephira(SEPHIROT[next]); playFrequency(SEPHIROT[next].hz);
+  };
+
+  useEffect(() => () => {
+    clearInterval(timerRef.current); clearInterval(breathRef.current); clearInterval(particleRef.current); stopAudio();
+  }, [stopAudio]);
+
+  const formatTime = s => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+  const progress = timer / (duration * 60);
+  const activeColor = selectedFreq?.color || selectedSephira?.color || selectedSchumann?.color || "#C44FD9";
+  const activeHz = selectedFreq ? selectedFreq.name : selectedSchumann ? selectedSchumann.name : selectedSephira ? `${selectedSephira.hz} Hz` : "";
+
+  return (
+    <div style={{minHeight:"100vh",background:"radial-gradient(ellipse at 20% 50%, #0d0221 0%, #060012 50%, #0a0118 100%)",fontFamily:"'Georgia', serif",color:"#e8d5ff",position:"relative",overflow:"hidden"}}>
+      <div style={{position:"fixed",inset:0,pointerEvents:"none",zIndex:0}}>
+        {Array.from({length:60}).map((_,i)=>(
+          <div key={i} style={{position:"absolute",left:`${Math.random()*100}%`,top:`${Math.random()*100}%`,width:`${Math.random()*2+1}px`,height:`${Math.random()*2+1}px`,borderRadius:"50%",background:"white",opacity:Math.random()*0.7+0.1,animation:`twinkle ${Math.random()*4+2}s ease-in-out infinite`,animationDelay:`${Math.random()*5}s`}}/>
+        ))}
+      </div>
+
+      {phase==="playing" && particles.map(p=>(
+        <div key={p.id} style={{position:"fixed",left:`${p.x}%`,top:`${p.y}%`,width:`${p.size}px`,height:`${p.size}px`,borderRadius:"50%",background:activeColor,opacity:p.opacity,filter:"blur(1px)",animation:`float ${p.duration}s ease-out forwards`,pointerEvents:"none",zIndex:1,boxShadow:`0 0 ${p.size*3}px ${activeColor}`}}/>
+      ))}
+
+      <div style={{position:"relative",zIndex:2,maxWidth:700,margin:"0 auto",padding:"30px 20px 80px"}}>
+        <div style={{textAlign:"center",marginBottom:30}}>
+          <div style={{fontSize:12,letterSpacing:6,color:"#a78bfa",marginBottom:10,textTransform:"uppercase"}}>✦ Vibrational Healing ✦</div>
+          <h1 style={{fontSize:"clamp(24px,5vw,40px)",fontWeight:300,background:"linear-gradient(135deg,#e8d5ff 0%,#c084fc 40%,#f0abfc 70%,#e8d5ff 100%)",backgroundSize:"200%",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",animation:"shimmer 4s linear infinite"}}>波動修正・調整</h1>
+        </div>
+
+        {phase==="select" && (
+          <div>
+            {/* Mode Tabs */}
+            <div style={{display:"flex",gap:8,marginBottom:20,overflowX:"auto",paddingBottom:4}}>
+              {[["solfeggio","ソルフェジオ 🎵"],["schumann","シューマン波 🌍"],["tree","生命の樹 🌳"]].map(([m,label])=>(
+                <button key={m} onClick={()=>setMode(m)} style={{padding:"10px 16px",borderRadius:30,border:`1px solid ${mode===m?"rgba(196,79,217,0.8)":"rgba(255,255,255,0.15)"}`,background:mode===m?"rgba(196,79,217,0.2)":"transparent",color:mode===m?"#e8d5ff":"#7c5cbf",cursor:"pointer",fontSize:12,fontFamily:"'Georgia',serif",whiteSpace:"nowrap",transition:"all 0.3s",flexShrink:0}}>
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* SOLFEGGIO MODE */}
+            {mode==="solfeggio" && (
+              <div style={{animation:"fadeIn 0.6s ease"}}>
+                <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(196,79,217,0.2)",borderRadius:20,padding:20,marginBottom:16}}>
+                  <div style={{fontSize:11,letterSpacing:4,color:"#a78bfa",marginBottom:14,textTransform:"uppercase"}}>周波数を選択</div>
+                  <div style={{display:"grid",gap:8}}>
+                    {FREQUENCIES.map(f=>(
+                      <div key={f.name} className="freq-card" onClick={()=>{setSelectedFreq(f);setSelectedSchumann(null);}} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",borderRadius:12,cursor:"pointer",border:`1px solid ${selectedFreq?.name===f.name?f.color:"rgba(255,255,255,0.08)"}`,background:selectedFreq?.name===f.name?`linear-gradient(135deg,${f.color}20,${f.color}08)`:"rgba(255,255,255,0.02)",transition:"all 0.3s",boxShadow:selectedFreq?.name===f.name?`0 0 20px ${f.color}30`:"none"}}>
+                        <div style={{width:32,height:32,borderRadius:"50%",background:`radial-gradient(circle,${f.color}60,${f.color}20)`,border:`2px solid ${f.color}80`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}>{f.emoji}</div>
+                        <div style={{flex:1}}>
+                          <div style={{fontWeight:600,fontSize:14,color:f.color}}>{f.name}</div>
+                          <div style={{fontSize:11,color:"#9575cd",marginTop:1}}>{f.label}</div>
+                        </div>
+                        <div style={{fontSize:10,color:"#6d4c9a"}}>{f.chakra}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:14}}>
+                  <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(196,79,217,0.2)",borderRadius:14,padding:14}}>
+                    <div style={{fontSize:10,letterSpacing:3,color:"#a78bfa",marginBottom:10,textTransform:"uppercase"}}>インテンション</div>
+                    {INTENTIONS.map(i=>(
+                      <div key={i} onClick={()=>setIntention(i)} style={{padding:"6px 10px",borderRadius:8,marginBottom:4,cursor:"pointer",fontSize:12,background:intention===i?"rgba(196,79,217,0.2)":"transparent",border:`1px solid ${intention===i?"rgba(196,79,217,0.5)":"transparent"}`,color:intention===i?"#e8d5ff":"#7c5cbf",transition:"all 0.2s"}}>{i}</div>
+                    ))}
+                  </div>
+                  <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(196,79,217,0.2)",borderRadius:14,padding:14}}>
+                    <div style={{fontSize:10,letterSpacing:3,color:"#a78bfa",marginBottom:10,textTransform:"uppercase"}}>時間</div>
+                    {[3,5,10,15,20].map(d=>(
+                      <div key={d} onClick={()=>setDuration(d)} style={{padding:"6px 10px",borderRadius:8,marginBottom:4,cursor:"pointer",fontSize:12,background:duration===d?"rgba(196,79,217,0.2)":"transparent",border:`1px solid ${duration===d?"rgba(196,79,217,0.5)":"transparent"}`,color:duration===d?"#e8d5ff":"#7c5cbf",transition:"all 0.2s"}}>{d} 分</div>
+                    ))}
+                    <div style={{marginTop:10}}>
+                      <div style={{fontSize:10,color:"#6d4c9a",marginBottom:6}}>音量</div>
+                      <input type="range" min={0} max={1} step={0.05} value={volume} onChange={e=>setVolume(parseFloat(e.target.value))} style={{width:"100%",accentColor:"#c084fc"}}/>
+                    </div>
+                  </div>
+                </div>
+                <button onClick={()=>startSession()} disabled={!selectedFreq} style={{width:"100%",padding:"18px",border:"none",cursor:selectedFreq?"pointer":"not-allowed",borderRadius:14,fontSize:16,letterSpacing:3,background:selectedFreq?`linear-gradient(135deg,${selectedFreq.color}80,${selectedFreq.color}40)`:"rgba(255,255,255,0.05)",color:selectedFreq?"#fff":"#555",fontFamily:"'Georgia',serif",animation:selectedFreq?"glow 2s ease-in-out infinite":"none",transition:"all 0.3s",border:`1px solid ${selectedFreq?selectedFreq.color+"60":"rgba(255,255,255,0.1)"}`}}>
+                  {selectedFreq?"✦ セッション開始 ✦":"周波数を選んでください"}
+                </button>
+              </div>
+            )}
+
+            {/* SCHUMANN MODE */}
+            {mode==="schumann" && (
+              <div style={{animation:"fadeIn 0.6s ease"}}>
+                <div style={{background:"rgba(76,175,80,0.05)",border:"1px solid rgba(76,175,80,0.2)",borderRadius:20,padding:20,marginBottom:16}}>
+                  <div style={{fontSize:11,letterSpacing:4,color:"#4CAF50",marginBottom:6,textTransform:"uppercase"}}>🌍 シューマン共鳴</div>
+                  <p style={{fontSize:12,color:"#7c9a7c",marginBottom:16,lineHeight:1.6}}>地球と電離層の間に発生する電磁共鳴。「地球の脳波」とも呼ばれ、人間の脳波と深く共鳴します。</p>
+                  <div style={{display:"grid",gap:8}}>
+                    {SCHUMANN.map(f=>(
+                      <div key={f.name} className="freq-card" onClick={()=>{setSelectedSchumann(f);setSelectedFreq(null);}} style={{display:"flex",alignItems:"center",gap:12,padding:"14px 16px",borderRadius:12,cursor:"pointer",border:`1px solid ${selectedSchumann?.name===f.name?f.color:"rgba(76,175,80,0.2)"}`,background:selectedSchumann?.name===f.name?`linear-gradient(135deg,${f.color}20,${f.color}05)`:"rgba(76,175,80,0.03)",transition:"all 0.3s",boxShadow:selectedSchumann?.name===f.name?`0 0 20px ${f.color}30`:"none"}}>
+                        <div style={{width:36,height:36,borderRadius:"50%",background:`radial-gradient(circle,${f.color}60,${f.color}20)`,border:`2px solid ${f.color}80`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}}>{f.emoji}</div>
+                        <div style={{flex:1}}>
+                          <div style={{fontWeight:700,fontSize:15,color:f.color}}>{f.name}</div>
+                          <div style={{fontSize:11,color:"#7c9a7c",marginTop:2}}>{f.label}</div>
+                          {selectedSchumann?.name===f.name && (
+                            <div style={{fontSize:11,color:"#a5c8a5",marginTop:6,lineHeight:1.5}}>{f.desc}</div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{background:"rgba(76,175,80,0.05)",border:"1px solid rgba(76,175,80,0.15)",borderRadius:14,padding:14,marginBottom:14}}>
+                  <div style={{fontSize:10,letterSpacing:3,color:"#4CAF50",marginBottom:10,textTransform:"uppercase"}}>時間 & 音量</div>
+                  <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
+                    {[5,10,15,20,30].map(d=>(
+                      <div key={d} onClick={()=>setDuration(d)} style={{padding:"6px 14px",borderRadius:20,cursor:"pointer",fontSize:12,background:duration===d?"rgba(76,175,80,0.3)":"transparent",border:`1px solid ${duration===d?"rgba(76,175,80,0.6)":"rgba(76,175,80,0.2)"}`,color:duration===d?"#e8d5ff":"#7c9a7c",transition:"all 0.2s"}}>{d}分</div>
+                    ))}
+                  </div>
+                  <input type="range" min={0} max={1} step={0.05} value={volume} onChange={e=>setVolume(parseFloat(e.target.value))} style={{width:"100%",accentColor:"#4CAF50"}}/>
+                </div>
+
+                <button onClick={()=>startSession(parseFloat(selectedSchumann?.name))} disabled={!selectedSchumann} style={{width:"100%",padding:"18px",borderRadius:14,border:"none",cursor:selectedSchumann?"pointer":"not-allowed",fontSize:16,letterSpacing:3,background:selectedSchumann?`linear-gradient(135deg,${selectedSchumann.color}80,${selectedSchumann.color}40)`:"rgba(255,255,255,0.05)",color:selectedSchumann?"#fff":"#555",fontFamily:"'Georgia',serif",animation:selectedSchumann?"glow 2s ease-in-out infinite":"none",transition:"all 0.3s",border:`1px solid ${selectedSchumann?selectedSchumann.color+"60":"rgba(255,255,255,0.1)"}`}}>
+                  {selectedSchumann?`✦ ${selectedSchumann.name} セッション開始 ✦`:"周波数を選んでください"}
+                </button>
+              </div>
+            )}
+
+            {/* TREE MODE */}
+            {mode==="tree" && (
+              <div style={{animation:"fadeIn 0.6s ease"}}>
+                <div style={{textAlign:"center",marginBottom:14}}>
+                  <div style={{fontSize:11,color:"#a78bfa",letterSpacing:3,marginBottom:6}}>✦ 生命の樹 ✦</div>
+                  <p style={{fontSize:11,color:"#7c5cbf",lineHeight:1.6}}>セフィラをタップして周波数を体験</p>
+                </div>
+                <TreeOfLife onSelect={s=>{setSelectedSephira(s);playFrequency(s.hz);}} selectedId={selectedSephira?.id} activeId={treeJourney?SEPHIROT[journeyStep]?.id:selectedSephira?.id}/>
+                {selectedSephira && !treeJourney && (
+                  <div style={{background:`linear-gradient(135deg,${selectedSephira.color}15,transparent)`,border:`1px solid ${selectedSephira.color}40`,borderRadius:14,padding:16,marginTop:14,textAlign:"center"}}>
+                    <div style={{fontSize:20,fontWeight:700,color:selectedSephira.color}}>{selectedSephira.name}</div>
+                    <div style={{fontSize:12,color:"#a78bfa",marginBottom:4}}>{selectedSephira.sub} — {selectedSephira.hz} Hz</div>
+                    <div style={{fontSize:11,color:"#7c5cbf",marginBottom:12}}>{selectedSephira.desc}</div>
+                    <button onClick={stopAudio} style={{padding:"6px 18px",borderRadius:20,border:`1px solid ${selectedSephira.color}60`,background:"transparent",color:selectedSephira.color,cursor:"pointer",fontSize:12,fontFamily:"'Georgia',serif"}}>■ 停止</button>
+                  </div>
+                )}
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginTop:14}}>
+                  <button onClick={startTreeJourney} style={{padding:"14px",borderRadius:14,border:"1px solid rgba(255,215,0,0.4)",background:"rgba(255,215,0,0.08)",color:"#FFD700",cursor:"pointer",fontSize:12,fontFamily:"'Georgia',serif",lineHeight:1.5}}>
+                    🌳 マルクトから<br/>上昇の旅へ
+                  </button>
+                  <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(196,79,217,0.2)",borderRadius:14,padding:14}}>
+                    <div style={{fontSize:10,color:"#6d4c9a",marginBottom:6}}>音量</div>
+                    <input type="range" min={0} max={1} step={0.05} value={volume} onChange={e=>setVolume(parseFloat(e.target.value))} style={{width:"100%",accentColor:"#c084fc"}}/>
+                  </div>
+                </div>
+                {treeJourney && (
+                  <div style={{background:`linear-gradient(135deg,${SEPHIROT[journeyStep].color}20,transparent)`,border:`1px solid ${SEPHIROT[journeyStep].color}50`,borderRadius:14,padding:20,marginTop:14,textAlign:"center"}}>
+                    <div style={{fontSize:10,color:"#a78bfa",letterSpacing:3,marginBottom:6}}>上昇の旅 {10-journeyStep}/10</div>
+                    <div style={{fontSize:24,fontWeight:700,color:SEPHIROT[journeyStep].color}}>{SEPHIROT[journeyStep].name}</div>
+                    <div style={{fontSize:12,color:"#c084fc",marginBottom:4}}>{SEPHIROT[journeyStep].sub} — {SEPHIROT[journeyStep].hz} Hz</div>
+                    <div style={{fontSize:11,color:"#7c5cbf",marginBottom:16}}>{SEPHIROT[journeyStep].desc}</div>
+                    <div style={{display:"flex",gap:10,justifyContent:"center"}}>
+                      <button onClick={()=>{setTreeJourney(false);stopAudio();}} style={{padding:"8px 18px",borderRadius:20,border:"1px solid rgba(255,255,255,0.2)",background:"transparent",color:"#a78bfa",cursor:"pointer",fontSize:12,fontFamily:"'Georgia',serif"}}>終了</button>
+                      <button onClick={nextJourneyStep} style={{padding:"8px 22px",borderRadius:20,border:`1px solid ${SEPHIROT[journeyStep].color}80`,background:`${SEPHIROT[journeyStep].color}20`,color:SEPHIROT[journeyStep].color,cursor:"pointer",fontSize:12,fontFamily:"'Georgia',serif"}}>
+                        {journeyStep>0?"次のセフィラへ ✦":"ケテルへ到達 ✨"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* PLAYING */}
+        {phase==="playing" && (
+          <div style={{animation:"fadeIn 0.8s ease",textAlign:"center"}}>
+            <div style={{position:"relative",margin:"20px auto 28px",width:240,height:240}}>
+              {[1,2,3].map(i=>(
+                <div key={i} style={{position:"absolute",inset:`${(i-1)*18}px`,borderRadius:"50%",border:`1px solid ${activeColor}${Math.floor((1/i)*40).toString(16).padStart(2,"0")}`,animation:`rotate ${3+i*2}s linear infinite ${i%2?"":"reverse"}`}}/>
+              ))}
+              <div style={{position:"absolute",inset:28,borderRadius:"50%",background:`radial-gradient(circle at 40% 35%,${activeColor}90,${activeColor}20 60%,transparent)`,boxShadow:`0 0 60px ${activeColor}60`,animation:breathPhase==="in"?"breathIn 4s ease forwards":breathPhase==="out"?"breathOut 4s ease forwards":"pulse 1s ease-in-out infinite"}}/>
+              <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}}>
+                <div style={{fontSize:22,fontWeight:700,color:activeColor,textShadow:`0 0 20px ${activeColor}`}}>{activeHz}</div>
+                <div style={{fontSize:11,color:"#c084fc",marginTop:4}}>{breathPhase==="in"?"吸う":breathPhase==="hold"?"保つ":"吐く"}</div>
+              </div>
+            </div>
+            <div style={{fontSize:13,color:activeColor,marginBottom:4}}>{selectedFreq?.label||selectedSchumann?.label||""}</div>
+            <div style={{fontSize:11,color:"#7c5cbf",marginBottom:20}}>インテンション: {intention}</div>
+            <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(196,79,217,0.2)",borderRadius:14,padding:"16px 28px",marginBottom:16,display:"inline-block"}}>
+              <div style={{fontSize:38,fontWeight:300,letterSpacing:4,color:"#e8d5ff"}}>{formatTime(timer)}</div>
+              <div style={{marginTop:10,width:180,height:3,background:"rgba(255,255,255,0.1)",borderRadius:2,overflow:"hidden"}}>
+                <div style={{height:"100%",width:`${progress*100}%`,background:`linear-gradient(90deg,${activeColor},#f0abfc)`,borderRadius:2,transition:"width 1s linear"}}/>
+              </div>
+            </div>
+            <br/>
+            <button onClick={stopSession} style={{padding:"12px 32px",border:"1px solid rgba(255,255,255,0.15)",borderRadius:30,background:"rgba(255,255,255,0.05)",color:"#a78bfa",cursor:"pointer",fontSize:13,letterSpacing:2,fontFamily:"'Georgia',serif"}}>✦ 終了</button>
+          </div>
+        )}
+
+        {/* COMPLETE */}
+        {phase==="complete" && (
+          <div style={{textAlign:"center",animation:"fadeIn 1s ease",padding:"40px 20px"}}>
+            <div style={{fontSize:56,marginBottom:16}}>✨</div>
+            <h2 style={{fontSize:24,fontWeight:300,color:"#e8d5ff",marginBottom:12}}>セッション完了</h2>
+            <p style={{color:"#9575cd",marginBottom:24,lineHeight:1.8,fontSize:13}}>あなたの波動は今、宇宙と共鳴しています。<br/>この静けさの中に留まり、内なる光を感じてください。</p>
+            <button onClick={()=>{setPhase("select");setTimer(0);setParticles([]);}} style={{padding:"14px 36px",border:"1px solid rgba(196,79,217,0.4)",borderRadius:30,background:"rgba(196,79,217,0.15)",color:"#e8d5ff",cursor:"pointer",fontSize:15,letterSpacing:3,fontFamily:"'Georgia',serif",animation:"glow 2s ease-in-out infinite"}}>
+              ✦ 再び整える
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
